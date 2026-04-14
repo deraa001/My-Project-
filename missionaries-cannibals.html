@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Missionaries & Cannibals — IDDFS Solver</title>
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Bebas+Neue&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --panel: #111;
+    --border: #2a2a2a;
+    --accent: #e8c84a;
+    --accent2: #c0392b;
+    --accent3: #27ae60;
+    --text: #e0e0e0;
+    --muted: #555;
+    --miss: #5dade2;
+    --cann: #e74c3c;
+    --boat: #f39c12;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Courier Prime', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 30px 16px 60px;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 36px;
+  }
+
+  header h1 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(2.4rem, 6vw, 4.5rem);
+    letter-spacing: 4px;
+    color: var(--accent);
+    text-shadow: 0 0 30px rgba(232,200,74,0.25);
+    line-height: 1;
+  }
+
+  header p {
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 0.85rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .badge {
+    display: inline-block;
+    margin-top: 10px;
+    background: #1a1a1a;
+    border: 1px solid var(--border);
+    color: var(--accent);
+    font-size: 0.7rem;
+    letter-spacing: 2px;
+    padding: 4px 12px;
+    text-transform: uppercase;
+  }
+
+  .main {
+    width: 100%;
+    max-width: 860px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 24px;
+  }
+
+  .card-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.1rem;
+    letter-spacing: 3px;
+    color: var(--accent);
+    margin-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px;
+  }
+
+  /* River scene */
+  .river-scene {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    min-height: 160px;
+    border: 1px solid var(--border);
+    overflow: hidden;
+    position: relative;
+  }
+
+  .bank {
+    flex: 1;
+    background: #141a10;
+    padding: 16px 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    position: relative;
+    z-index: 2;
+  }
+
+  .bank.right { background: #1a1012; }
+
+  .bank-label {
+    font-size: 0.65rem;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+
+  .river {
+    width: 180px;
+    background: linear-gradient(180deg, #0d2137 0%, #0a1a2e 50%, #0d2137 100%);
+    position: relative;
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+
+  .river-anim {
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      90deg,
+      transparent,
+      transparent 20px,
+      rgba(255,255,255,0.03) 20px,
+      rgba(255,255,255,0.03) 40px
+    );
+    animation: flow 3s linear infinite;
+  }
+
+  @keyframes flow {
+    from { background-position-x: 0; }
+    to { background-position-x: 40px; }
+  }
+
+  .boat-container {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    transition: all 0.6s ease;
+  }
+
+  .boat-container.left  { justify-content: flex-start; padding-left: 4px; }
+  .boat-container.right { justify-content: flex-end;  padding-right: 4px; }
+
+  .boat {
+    background: #7a4f2a;
+    border: 2px solid #a0681c;
+    border-radius: 4px 4px 12px 12px;
+    width: 70px;
+    min-height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 2px;
+    padding: 4px;
+    font-size: 1.1rem;
+    position: relative;
+  }
+
+  .boat::before {
+    content: '';
+    position: absolute;
+    top: -6px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 2px;
+    height: 20px;
+    background: #a0681c;
+  }
+
+  .figures {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    justify-content: center;
+  }
+
+  .fig {
+    font-size: 1.3rem;
+    line-height: 1;
+    filter: drop-shadow(0 1px 2px rgba(0,0,0,0.5));
+    transition: all 0.3s;
+  }
+
+  /* Controls */
+  .controls {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .config-row {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+
+  label {
+    font-size: 0.75rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  input[type=range] {
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  .val-badge {
+    background: #1e1e1e;
+    border: 1px solid var(--border);
+    padding: 2px 10px;
+    font-size: 0.9rem;
+    color: var(--accent);
+    min-width: 28px;
+    text-align: center;
+  }
+
+  .btn {
+    font-family: 'Courier Prime', monospace;
+    font-size: 0.8rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 10px 22px;
+    cursor: pointer;
+    border: 1px solid;
+    background: transparent;
+    transition: all 0.2s;
+  }
+
+  .btn-primary {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .btn-primary:hover { background: var(--accent); color: #000; }
+
+  .btn-secondary {
+    border-color: var(--muted);
+    color: var(--muted);
+  }
+  .btn-secondary:hover { border-color: var(--text); color: var(--text); }
+
+  .btn-play {
+    border-color: var(--accent3);
+    color: var(--accent3);
+  }
+  .btn-play:hover { background: var(--accent3); color: #000; }
+
+  .btn-stop {
+    border-color: var(--accent2);
+    color: var(--accent2);
+  }
+  .btn-stop:hover { background: var(--accent2); color: #fff; }
+
+  .btn:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+
+  /* Status */
+  .status-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    background: #0e0e0e;
+    font-size: 0.75rem;
+    letter-spacing: 1px;
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+    flex-shrink: 0;
+  }
+  .dot.idle    { background: var(--muted); }
+  .dot.running { background: var(--accent); animation: pulse 1s infinite; }
+  .dot.solved  { background: var(--accent3); }
+  .dot.fail    { background: var(--accent2); }
+
+  @keyframes pulse {
+    0%,100% { opacity: 1; transform: scale(1); }
+    50%      { opacity: 0.4; transform: scale(0.7); }
+  }
+
+  /* Steps log */
+  .steps-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 340px;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+
+  .steps-list::-webkit-scrollbar { width: 4px; }
+  .steps-list::-webkit-scrollbar-track { background: #111; }
+  .steps-list::-webkit-scrollbar-thumb { background: var(--border); }
+
+  .step-item {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    background: #0e0e0e;
+    transition: background 0.2s, border-color 0.2s;
+    opacity: 0;
+    animation: fadeIn 0.3s forwards;
+  }
+
+  .step-item.active {
+    border-color: var(--accent);
+    background: rgba(232,200,74,0.06);
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateX(-6px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+
+  .step-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.1rem;
+    color: var(--accent);
+    min-width: 28px;
+    line-height: 1;
+  }
+
+  .step-desc { font-size: 0.8rem; line-height: 1.6; color: var(--text); }
+  .step-state { font-size: 0.7rem; color: var(--muted); margin-top: 2px; }
+
+  /* IDDFS info */
+  .algo-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    gap: 10px;
+  }
+
+  .stat-box {
+    background: #0e0e0e;
+    border: 1px solid var(--border);
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .stat-label {
+    font-size: 0.6rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .stat-val {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.6rem;
+    color: var(--accent);
+    line-height: 1;
+  }
+
+  /* Legend */
+  .legend {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    font-size: 0.72rem;
+    letter-spacing: 1px;
+    color: var(--muted);
+  }
+
+  .legend span { display: flex; align-items: center; gap: 6px; }
+
+  /* Playback controls */
+  .playback {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .step-slider {
+    accent-color: var(--accent);
+    flex: 1;
+    min-width: 120px;
+    cursor: pointer;
+  }
+
+  .speed-label {
+    font-size: 0.65rem;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  /* Empty state */
+  .empty {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--muted);
+    font-size: 0.8rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .highlight-miss { color: var(--miss); }
+  .highlight-cann { color: var(--cann); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Missionaries &amp; Cannibals</h1>
+  <p>AI Problem Solver</p>
+  <div class="badge">Algorithm: Iterative Deepening DFS</div>
+</header>
+
+<div class="main">
+
+  <!-- Config -->
+  <div class="card">
+    <div class="card-title">⚙ Configuration</div>
+    <div class="config-row">
+      <label>People per side</label>
+      <input type="range" id="nPeople" min="1" max="5" value="3">
+      <div class="val-badge" id="nPeopleVal">3</div>
+      <label style="margin-left:16px">Boat capacity</label>
+      <input type="range" id="boatCap" min="2" max="4" value="2">
+      <div class="val-badge" id="boatCapVal">2</div>
+    </div>
+    <div class="controls">
+      <button class="btn btn-primary" id="solveBtn" onclick="solve()">▶ Solve</button>
+      <button class="btn btn-secondary" id="resetBtn" onclick="resetAll()">↺ Reset</button>
+    </div>
+  </div>
+
+  <!-- Status -->
+  <div class="status-bar">
+    <div class="dot idle" id="statusDot"></div>
+    <span id="statusText">Configure and press Solve to run IDDFS.</span>
+  </div>
+
+  <!-- River visualization -->
+  <div class="card">
+    <div class="card-title">⛵ River State</div>
+    <div class="legend" style="margin-bottom:14px">
+      <span>🧑‍⚕️ <span class="highlight-miss">Missionary</span></span>
+      <span>😈 <span class="highlight-cann">Cannibal</span></span>
+      <span>🚤 Boat</span>
+    </div>
+
+    <div class="river-scene">
+      <div class="bank" id="leftBank">
+        <div class="bank-label">Left Bank (Start)</div>
+        <div class="figures" id="leftFigs"></div>
+      </div>
+      <div class="river">
+        <div class="river-anim"></div>
+        <div class="boat-container left" id="boatContainer">
+          <div class="boat" id="boatFigs"></div>
+        </div>
+      </div>
+      <div class="bank right" id="rightBank">
+        <div class="bank-label">Right Bank (Goal)</div>
+        <div class="figures" id="rightFigs"></div>
+      </div>
+    </div>
+
+    <!-- Playback -->
+    <div class="playback" style="margin-top:16px" id="playbackRow">
+      <button class="btn btn-play" id="playBtn" onclick="togglePlay()" disabled>▶ Play</button>
+      <button class="btn btn-secondary" id="prevBtn" onclick="stepBy(-1)" disabled>◀ Prev</button>
+      <button class="btn btn-secondary" id="nextBtn" onclick="stepBy(1)"  disabled>▶ Next</button>
+      <input type="range" class="step-slider" id="stepSlider" min="0" value="0" oninput="gotoStep(+this.value)" disabled>
+      <span class="speed-label">Speed</span>
+      <input type="range" id="speedSlider" min="1" max="5" value="3" style="width:80px;accent-color:var(--accent)">
+    </div>
+  </div>
+
+  <!-- IDDFS Stats -->
+  <div class="card">
+    <div class="card-title">📊 IDDFS Statistics</div>
+    <div class="algo-stats">
+      <div class="stat-box"><div class="stat-label">Depth Limit</div><div class="stat-val" id="statDepth">—</div></div>
+      <div class="stat-box"><div class="stat-label">Iterations</div><div class="stat-val" id="statIter">—</div></div>
+      <div class="stat-box"><div class="stat-label">Nodes Visited</div><div class="stat-val" id="statNodes">—</div></div>
+      <div class="stat-box"><div class="stat-label">Solution Length</div><div class="stat-val" id="statLen">—</div></div>
+    </div>
+  </div>
+
+  <!-- Solution steps -->
+  <div class="card">
+    <div class="card-title">📋 Solution Steps</div>
+    <div id="stepsList">
+      <div class="empty">No solution yet. Press Solve.</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ─── State ───────────────────────────────────────────────────────────────────
+let N = 3, BOAT_CAP = 2;
+let solution = [];
+let currentStep = 0;
+let playTimer = null;
+let isPlaying = false;
+
+// ─── Slider wiring ────────────────────────────────────────────────────────────
+document.getElementById('nPeople').addEventListener('input', e => {
+  N = +e.target.value;
+  document.getElementById('nPeopleVal').textContent = N;
+  resetAll();
+});
+document.getElementById('boatCap').addEventListener('input', e => {
+  BOAT_CAP = +e.target.value;
+  document.getElementById('boatCapVal').textContent = BOAT_CAP;
+  resetAll();
+});
+
+// ─── IDDFS ────────────────────────────────────────────────────────────────────
+// State: [leftM, leftC, boat, rightM, rightC]
+// boat: 0 = left, 1 = right
+
+let totalNodes = 0;
+let finalDepth = 0;
+let totalIterations = 0;
+
+function stateKey(s) { return s.join(','); }
+
+function isGoal(s) { return s[0] === 0 && s[1] === 0; }
+
+function isValid(s) {
+  const [lm, lc, , rm, rc] = s;
+  if (lm < 0 || lc < 0 || rm < 0 || rc < 0) return false;
+  if (lm > N || lc > N || rm > N || rc > N) return false;
+  // Missionaries cannot be outnumbered unless there are none
+  if (lm > 0 && lc > lm) return false;
+  if (rm > 0 && rc > rm) return false;
+  return true;
+}
+
+function getMoves(s) {
+  const [lm, lc, boat, rm, rc] = s;
+  const moves = [];
+  // Generate all (m, c) combos for the boat
+  for (let m = 0; m <= BOAT_CAP; m++) {
+    for (let c = 0; c <= BOAT_CAP - m; c++) {
+      if (m + c === 0 || m + c > BOAT_CAP) continue;
+      let ns;
+      if (boat === 0) { // move right
+        ns = [lm - m, lc - c, 1, rm + m, rc + c];
+      } else { // move left
+        ns = [lm + m, lc + c, 0, rm - m, rc - c];
+      }
+      if (isValid(ns)) moves.push({ state: ns, m, c, dir: boat === 0 ? 'right' : 'left' });
+    }
+  }
+  return moves;
+}
+
+function dls(state, depth, path, visited) {
+  totalNodes++;
+  if (isGoal(state)) return [...path];
+  if (depth === 0) return null;
+
+  const key = stateKey(state);
+  visited.add(key);
+
+  for (const move of getMoves(state)) {
+    const nk = stateKey(move.state);
+    if (!visited.has(nk)) {
+      path.push({ state: move.state, m: move.m, c: move.c, dir: move.dir });
+      const result = dls(move.state, depth - 1, path, visited);
+      if (result) return result;
+      path.pop();
+    }
+  }
+
+  visited.delete(key);
+  return null;
+}
+
+function iddfs(initState) {
+  totalNodes = 0;
+  totalIterations = 0;
+  for (let depth = 1; depth <= 100; depth++) {
+    totalIterations++;
+    const visited = new Set();
+    const initPath = [{ state: initState, m: 0, c: 0, dir: null }];
+    const result = dls(initState, depth, initPath, visited);
+    if (result) {
+      finalDepth = depth;
+      return result;
+    }
+  }
+  return null;
+}
+
+// ─── Solve ────────────────────────────────────────────────────────────────────
+function solve() {
+  clearPlay();
+  setStatus('running', 'Running IDDFS…');
+
+  // Use setTimeout so UI updates before heavy computation
+  setTimeout(() => {
+    const init = [N, N, 0, 0, 0];
+    const path = iddfs(init);
+
+    if (!path) {
+      setStatus('fail', 'No solution found.');
+      document.getElementById('stepsList').innerHTML = '<div class="empty">No solution exists for this configuration.</div>';
+      return;
+    }
+
+    solution = path;
+    currentStep = 0;
+
+    // Stats
+    document.getElementById('statDepth').textContent  = finalDepth;
+    document.getElementById('statIter').textContent   = totalIterations;
+    document.getElementById('statNodes').textContent  = totalNodes;
+    document.getElementById('statLen').textContent    = path.length - 1;
+
+    setStatus('solved', `Solution found! ${path.length - 1} moves. Use playback controls below.`);
+    renderStepsList();
+    renderRiver(currentStep);
+    enablePlayback();
+  }, 30);
+}
+
+// ─── Rendering ────────────────────────────────────────────────────────────────
+function renderRiver(stepIdx) {
+  const s = solution[stepIdx].state;
+  const [lm, lc, boat, rm, rc] = s;
+
+  const leftFigs  = document.getElementById('leftFigs');
+  const rightFigs = document.getElementById('rightFigs');
+  const boatFigs  = document.getElementById('boatFigs');
+  const bc        = document.getElementById('boatContainer');
+
+  // Figures on banks (exclude boat occupants — show state directly)
+  leftFigs.innerHTML  = figHTML(lm, lc);
+  rightFigs.innerHTML = figHTML(rm, rc);
+
+  // Boat side
+  bc.className = 'boat-container ' + (boat === 0 ? 'left' : 'right');
+
+  // Show who's on the boat during a move (between prev and current)
+  if (stepIdx > 0) {
+    const prev = solution[stepIdx - 1];
+    const dm = Math.abs(s[0] - prev.state[0]);
+    const dc = Math.abs(s[1] - prev.state[1]);
+    boatFigs.innerHTML = figHTML(dm, dc);
+  } else {
+    boatFigs.innerHTML = '';
+  }
+}
+
+function figHTML(m, c) {
+  let h = '';
+  for (let i = 0; i < m; i++) h += '<span class="fig">🧑‍⚕️</span>';
+  for (let i = 0; i < c; i++) h += '<span class="fig">😈</span>';
+  return h;
+}
+
+function renderStepsList() {
+  const list = document.getElementById('stepsList');
+  list.innerHTML = '';
+
+  for (let i = 0; i < solution.length; i++) {
+    const step = solution[i];
+    const div = document.createElement('div');
+    div.className = 'step-item' + (i === currentStep ? ' active' : '');
+    div.id = 'step-' + i;
+
+    const [lm, lc, boat, rm, rc] = step.state;
+    const boatSide = boat === 0 ? 'Left' : 'Right';
+    let desc = i === 0
+      ? '<b>Initial state</b>'
+      : `Move <span class="highlight-miss">${step.m} M</span> + <span class="highlight-cann">${step.c} C</span> → <b>${step.dir === 'right' ? 'RIGHT ▶' : '◀ LEFT'}</b>`;
+
+    div.innerHTML = `
+      <div class="step-num">${i}</div>
+      <div>
+        <div class="step-desc">${desc}</div>
+        <div class="step-state">
+          Left: ${lm}M ${lc}C &nbsp;|&nbsp; Boat: ${boatSide} &nbsp;|&nbsp; Right: ${rm}M ${rc}C
+        </div>
+      </div>`;
+
+    div.onclick = () => { gotoStep(i); };
+    list.appendChild(div);
+  }
+
+  // Update slider
+  const sl = document.getElementById('stepSlider');
+  sl.max   = solution.length - 1;
+  sl.value = 0;
+}
+
+function highlightStep(idx) {
+  document.querySelectorAll('.step-item').forEach((el, i) => {
+    el.classList.toggle('active', i === idx);
+  });
+  const el = document.getElementById('step-' + idx);
+  if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+
+  document.getElementById('stepSlider').value = idx;
+}
+
+function gotoStep(idx) {
+  if (!solution.length) return;
+  idx = Math.max(0, Math.min(solution.length - 1, idx));
+  currentStep = idx;
+  renderRiver(idx);
+  highlightStep(idx);
+}
+
+function stepBy(d) { gotoStep(currentStep + d); }
+
+// ─── Playback ─────────────────────────────────────────────────────────────────
+function enablePlayback() {
+  ['playBtn','prevBtn','nextBtn','stepSlider'].forEach(id =>
+    document.getElementById(id).disabled = false
+  );
+}
+
+function togglePlay() {
+  isPlaying ? stopPlay() : startPlay();
+}
+
+function getSpeed() {
+  const v = +document.getElementById('speedSlider').value;
+  return [1200, 900, 600, 350, 150][v - 1];
+}
+
+function startPlay() {
+  isPlaying = true;
+  document.getElementById('playBtn').textContent = '⏸ Pause';
+  document.getElementById('playBtn').className = 'btn btn-stop';
+  advance();
+}
+
+function advance() {
+  if (currentStep >= solution.length - 1) { stopPlay(); return; }
+  gotoStep(currentStep + 1);
+  playTimer = setTimeout(advance, getSpeed());
+}
+
+function stopPlay() {
+  clearTimeout(playTimer);
+  isPlaying = false;
+  document.getElementById('playBtn').textContent = '▶ Play';
+  document.getElementById('playBtn').className = 'btn btn-play';
+}
+
+function clearPlay() {
+  stopPlay();
+  solution = [];
+  currentStep = 0;
+  ['playBtn','prevBtn','nextBtn','stepSlider'].forEach(id =>
+    document.getElementById(id).disabled = true
+  );
+}
+
+// ─── Misc ─────────────────────────────────────────────────────────────────────
+function setStatus(type, msg) {
+  const dot = document.getElementById('statusDot');
+  dot.className = 'dot ' + type;
+  document.getElementById('statusText').textContent = msg;
+}
+
+function resetAll() {
+  clearPlay();
+  solution = [];
+  document.getElementById('leftFigs').innerHTML  = figHTML(N, N);
+  document.getElementById('rightFigs').innerHTML = '';
+  document.getElementById('boatFigs').innerHTML  = '';
+  document.getElementById('boatContainer').className = 'boat-container left';
+  document.getElementById('stepsList').innerHTML = '<div class="empty">No solution yet. Press Solve.</div>';
+  ['statDepth','statIter','statNodes','statLen'].forEach(id =>
+    document.getElementById(id).textContent = '—'
+  );
+  setStatus('idle', 'Configure and press Solve to run IDDFS.');
+}
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+resetAll();
+</script>
+</body>
+</html>
